@@ -1,0 +1,21 @@
+# Compiled artifacts — rebuild with build.ps1 / build_dash.py
+build/
+build_noble/
+*.bin
+*.elf
+*.map
+# ...but keep the prebuilt OTA app images the README points to (merged 4 MB images stay out)
+!release/esp32fan-v*.bin
+release/*-merged.bin
+
+# Backups and generated logs
+*.bak
+*.log
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc

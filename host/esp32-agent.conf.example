@@ -1,0 +1,16 @@
+# /etc/esp32-agent.conf - settings for esp32_agent.py (all optional)
+
+# Serial port; leave empty to auto-detect the CP210x USB bridge
+PORT=
+# Telemetry period in seconds
+INTERVAL=5
+# 1 = allow "Shut down" / "Reboot server" from the dashboard
+ALLOW_POWER=0
+# 1 = allow "Reset BMC" (ipmitool mc reset cold) from the dashboard
+ALLOW_BMC_RESET=0
+# systemd units the dashboard may start/stop/restart (comma separated)
+SERVICES=docker,plexmediaserver
+# Executables in this directory show up as buttons on the dashboard
+SCRIPT_DIR=/etc/esp32-agent/scripts
+# 1 = include disk temperatures via smartctl (if installed)
+DISK_TEMPS=1

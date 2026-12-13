@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0b0f17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title id="pageTitle">Fan Controller</title>
+<style>
+:root{
+  --bg:#0b0f17;--card:#121826;--card2:#182033;--line:#243044;--txt:#e6edf6;--dim:#8b97a8;
+  --ac-rgb:34,211,238;--ac:rgb(var(--ac-rgb));--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--info:#60a5fa;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:14px;--sh:0 8px 30px rgba(0,0,0,.35);
+}
+html[data-theme=light]{--bg:#f2f4f8;--card:#ffffff;--card2:#f6f8fb;--line:#e1e6ee;--txt:#111827;--dim:#64748b;--sh:0 8px 30px rgba(15,23,42,.08)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+a{color:var(--ac)}
+.hide{display:none!important}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topin{max-width:1180px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand h1{margin:0;font-size:17px;font-weight:800;letter-spacing:.2px}
+.brand h1 span{color:var(--ac)}
+.brand .meta{color:var(--dim);font-size:11px;font-family:var(--mono);display:flex;gap:6px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:pulse 2s infinite}
+.dot.off{background:var(--bad);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 6px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.tabs{display:flex;gap:2px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;color:var(--dim);padding:7px 14px;border-radius:8px;font-weight:600;cursor:pointer;transition:.15s}
+.tabs button.on{background:var(--card);color:var(--txt);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.tabs button:hover:not(.on){color:var(--txt)}
+.ib{border:1px solid var(--line);background:var(--card2);border-radius:9px;padding:7px 11px;cursor:pointer;font-weight:600;font-size:13px;transition:.15s;font-family:var(--mono)}
+.ib:hover{border-color:var(--ac);color:var(--ac)}
+
+.wrap{max-width:1180px;margin:0 auto;padding:18px 18px 60px}
+.banner{display:flex;gap:10px;align-items:center;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-weight:600;border:1px solid}
+.banner.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.45);color:var(--warn)}
+.banner.bad{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.45);color:var(--bad)}
+.banner.info{background:rgba(96,165,250,.12);border-color:rgba(96,165,250,.45);color:var(--info)}
+
+.g{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:1fr 1fr}
+.g21{grid-template-columns:3fr 2fr}
+@media(max-width:960px){.g3,.g2,.g21{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.g3,.g2,.g21{grid-template-columns:1fr}.topin{padding:10px 12px}.wrap{padding:14px 12px 60px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh);min-width:0}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.ch h2{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:var(--dim);font-weight:700}
+.ch .r{font-size:12px;color:var(--dim)}
+.mt{margin-top:16px}
+
+/* gauges */
+.gw{position:relative;width:150px;height:150px;margin:0 auto}
+.gw svg{width:100%;height:100%}
+.gw path{fill:none;stroke-width:11;stroke-linecap:round}
+.gt{stroke:var(--line)}
+.ga{stroke:var(--ac);stroke-dasharray:245.04;stroke-dashoffset:245.04;transition:stroke-dashoffset .8s cubic-bezier(.22,1,.36,1),stroke .8s}
+.gv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gn{font-size:34px;font-weight:800;font-family:var(--mono);line-height:1}
+.gu{color:var(--dim);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;margin-top:4px}
+.gs{text-align:center;color:var(--dim);font-size:12px;font-family:var(--mono);margin-top:6px;min-height:18px}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:1.2px;border:1px solid}
+.badge.auto{background:rgba(var(--ac-rgb),.14);color:var(--ac);border-color:rgba(var(--ac-rgb),.45)}
+.badge.manual{background:rgba(251,191,36,.14);color:var(--warn);border-color:rgba(251,191,36,.45)}
+.badge.bad{background:rgba(248,113,113,.16);color:var(--bad);border-color:rgba(248,113,113,.5);animation:blink 1.2s infinite}
+.badge.quiet{background:rgba(96,165,250,.14);color:var(--info);border-color:rgba(96,165,250,.45)}
+@keyframes blink{50%{opacity:.55}}
+.badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:22px;margin-top:8px}
+
+/* status list */
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-size:13px}
+.kv span{color:var(--dim)}
+.kv b{font-family:var(--mono);font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* fan icon */
+.fan{width:40px;height:40px;border-radius:50%;position:relative;flex:none;
+  background:conic-gradient(var(--ac) 0 40deg,rgba(var(--ac-rgb),.15) 40deg 90deg,var(--ac) 90deg 130deg,rgba(var(--ac-rgb),.15) 130deg 180deg,var(--ac) 180deg 220deg,rgba(var(--ac-rgb),.15) 220deg 270deg,var(--ac) 270deg 310deg,rgba(var(--ac-rgb),.15) 310deg 360deg);
+  -webkit-mask:radial-gradient(circle,transparent 0 23%,#000 24%);mask:radial-gradient(circle,transparent 0 23%,#000 24%);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fan.big{width:64px;height:64px}
+
+/* control */
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;color:var(--dim);padding:9px;border-radius:8px;font-weight:700;cursor:pointer;letter-spacing:.6px;transition:.15s}
+.seg button.on{background:var(--ac);color:#06222a}
+.presets{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;transition:.15s;font-size:13px}
+.btn:hover{border-color:var(--ac);color:var(--ac)}
+.btn.p{background:var(--ac);color:#06222a;border-color:transparent;font-weight:700}
+.btn.p:hover{color:#06222a;filter:brightness(1.08)}
+.btn.danger{color:var(--bad)}
+.btn.danger:hover{border-color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.presets .btn{flex:1;min-width:60px;text-align:center}
+.srow{display:flex;align-items:center;gap:12px;margin:8px 0}
+.srow label{width:46px;color:var(--dim);font-size:12px;font-weight:600;flex:none}
+input[type=range]{flex:1;accent-color:var(--ac);height:28px;margin:0;min-width:0}
+.srow .v{min-width:46px;text-align:right;font-family:var(--mono);color:var(--ac);font-weight:700}
+.chk{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;cursor:pointer;user-select:none}
+.chk input{accent-color:var(--ac);width:16px;height:16px}
+.note{font-size:12px;color:var(--dim);margin-top:8px}
+.note b{color:var(--txt);font-family:var(--mono)}
+
+/* charts */
+canvas{display:block}
+.trend{width:100%;height:210px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--dim)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:background .6s,border-color .6s}
+.tile .n{display:block;font-size:11px;color:var(--dim);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .v{font-size:20px;font-weight:800;font-family:var(--mono);transition:color .6s}
+.tile .v small{font-size:11px;color:var(--dim);font-weight:600;margin-left:3px}
+.tile.hot{animation:hot 1.6s infinite}
+@keyframes hot{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.45)}50%{box-shadow:0 0 0 6px rgba(248,113,113,0)}}
+.ftile{display:flex;flex-direction:column;gap:8px}
+.ftile .top{display:flex;align-items:center;gap:10px}
+.ftile .n{margin:0}
+.bar{width:100%;height:5px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ok));border-radius:4px;transition:width .6s}
+.ftile canvas{width:100%;height:26px}
+.empty{color:var(--dim);font-size:13px;padding:6px 0}
+
+/* forms */
+.frm{display:grid;gap:10px}
+.frm label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;min-width:0}
+.frm input[type=text],.frm input[type=password],.frm input[type=number]{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-family:var(--mono);font-size:13px;width:100%;color:var(--txt)}
+.frm input:focus{outline:none;border-color:var(--ac)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row>label{flex:1;min-width:110px}
+.row .btn{flex:none}
+.curve-wrap canvas{width:100%;height:230px;touch-action:none;cursor:crosshair;border-radius:10px;background:var(--card2)}
+.unsaved{color:var(--warn);font-size:12px;font-family:var(--mono);opacity:0;transition:.3s}
+.unsaved.show{opacity:1}
+.prof{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.prof:last-child{border-bottom:0}
+.prof .pn{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof .pd{color:var(--dim);font-family:var(--mono);font-size:12px}
+.swatches{display:flex;gap:10px}
+.sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:.15s}
+.sw:hover{transform:scale(1.12)}
+.sw.on{border-color:var(--txt)}
+.log{background:#05080f;color:#9fb3c8;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:11.5px;max-height:300px;overflow-y:auto;white-space:pre-wrap;line-height:1.5}
+html[data-theme=light] .log{background:#0f172a}
+.pbar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:12px}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ok));transition:width .25s}
+.fwst{color:var(--dim);font-size:12px;font-family:var(--mono);margin-top:8px;min-height:16px}
+input[type=file]{color:var(--dim);font-size:13px;max-width:100%}
+input[type=file]::file-selector-button{cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:9px;padding:8px 14px;margin-right:10px;font:inherit}
+footer{color:var(--dim);font-size:12px;text-align:center;margin-top:24px;font-family:var(--mono)}
+
+/* toasts */
+#toasts{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:min(92vw,360px)}
+.toast{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ac);border-radius:10px;padding:10px 14px;box-shadow:var(--sh);font-size:13px;animation:tin .25s ease}
+.toast.ok{border-left-color:var(--ok)}.toast.bad{border-left-color:var(--bad)}.toast.warn{border-left-color:var(--warn)}
+@keyframes tin{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+/* auth */
+#auth{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px)}
+.authc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px 28px;width:min(92vw,360px);box-shadow:var(--sh)}
+.authc h1{font-size:20px;margin:0 0 4px;font-weight:800}
+.authc h1 span{color:var(--ac)}
+.authc p{color:var(--dim);font-size:13px;margin:0 0 16px}
+.authc input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:10px;font-size:15px;font-family:var(--mono);color:var(--txt)}
+.authc input:focus{outline:none;border-color:var(--ac)}
+.authc .btn{width:100%;padding:12px}
+#authErr{color:var(--bad);font-size:12px;margin-top:10px;min-height:16px}
+</style>
+</head>
+<body>
+<div id="auth"><div class="authc">
+  <h1 id="authTitle">Fan <span>Controller</span></h1>
+  <p id="authMsg">Enter the admin password</p>
+  <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
+  <input type="password" id="pw2" placeholder="Confirm password" class="hide" autocomplete="new-password">
+  <button class="btn p" id="authBtn">Sign in</button>
+  <div id="authErr"></div>
+</div></div>
+
+<div class="top"><div class="topin">
+  <div class="brand">
+    <div><h1 id="title">Fan <span>Controller</span></h1>
+    <div class="meta"><span class="dot off" id="live"></span><span id="host">--</span><span>·</span><span id="clock">--:--</span></div></div>
+  </div>
+  <div class="tabs" id="tabs">
+    <button data-tab="dash" class="on">Dashboard</button>
+    <button data-tab="set">Settings</button>
+    <button data-tab="sys">System</button>
+  </div>
+  <button class="ib" id="unitBtn" title="Toggle °C/°F">°C</button>
+  <button class="ib" id="themeBtn" title="Toggle theme">◐</button>
+</div></div>
+
+<div class="wrap">
+  <div id="banners"></div>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section data-panel="dash">
+    <div class="g g3">
+      <div class="card">
+        <div class="ch"><h2>Temperature</h2><span class="r" id="hotName">--</span></div>
+        <div class="gw"><svg viewBox="0 0 120 120"><path class="gt" d="M 23.23 96.77 A 52 52 0 1 1 96.77 96.77"/><path class="ga" id="tArc" d="M 23.23 96.77 A 52 52 0 1 1 96.77 96.77"/></svg>
+          <div class="gv"><span class="gn" id="tVal">--</span><span class="gu" id="tUnit">°C</span></div></div>
+        <div class="gs" id="tSub">waiting for telemetry</div>
+        <div class="badges" id="tBadges"></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Fan duty</h2><span class="badge auto" id="modeBadge">AUTO</span></div>
+        <div class="gw"><svg viewBox="0 0 120 120"><path class="gt" d="M 23.23 96.77 A 52 52 0 1 1 96.77 96.77"/><path class="ga" id="dArc" d="M 23.23 96.77 A 52 52 0 1 1 96.77 96.77"/></svg>
+          <div class="gv"><span class="gn" id="dVal">--</span><span class="gu">% duty</span></div></div>
+        <div class="gs" id="dSub">-- / 1023</div>
+        <div class="badges"><div class="fan big" id="fanIcon"></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Server</h2><span class="r" id="ver"></span></div>
+        <div class="kv">
+          <span>Power</span><b id="power">--</b>
+          <span>CPU load</span><b id="load">--</b>
+          <span>Fans</span><b id="fanSummary">--</b>
+          <span>Target</span><b id="target">--</b>
+          <span>WiFi</span><b id="rssi">--</b>
+          <span>Controller uptime</span><b id="uptime">--</b>
+          <span>Free heap</span><b id="heap">--</b>
+          <span>Last command</span><b id="lastCmd">--</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="g g21 mt">
+      <div class="card">
+        <div class="ch"><h2>Trend</h2><span class="legend"><span><i style="background:#fb923c"></i>Temp</span><span><i style="background:var(--ac)"></i>Duty</span><span id="trendSpan"></span></span></div>
+        <canvas class="trend" id="trend"></canvas>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Control</h2><span class="r" id="ctlHint"></span></div>
+        <div class="seg" id="modeSeg"><button data-m="auto" class="on">AUTO</button><button data-m="manual">MANUAL</button></div>
+        <div class="presets">
+          <button class="btn" data-d="256">25%</button><button class="btn" data-d="512">50%</button>
+          <button class="btn" data-d="768">75%</button><button class="btn" data-d="1023">100%</button>
+        </div>
+        <div class="srow"><label>All</label><input type="range" id="master" min="0" max="1023" step="1" value="512"><span class="v" id="masterV">50%</span></div>
+        <label class="chk"><input type="checkbox" id="perFan"> Control fans individually</label>
+        <div id="fanSliders" class="hide"></div>
+        <div class="note" id="ctlNote"></div>
+      </div>
+    </div>
+
+    <div class="g g2 mt">
+      <div class="card"><div class="ch"><h2>Fans</h2><span class="r">RPM from IPMI</span></div><div class="tiles" id="fans" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr))"><div class="empty">No fan data yet</div></div></div>
+      <div class="card"><div class="ch"><h2>Sensors</h2><span class="r">colour = temperature</span></div><div class="tiles" id="sensors"><div class="empty">No sensor data yet</div></div></div>
+    </div>
+    <div class="card mt" id="voltCard"><div class="ch"><h2>Voltages</h2></div><div class="tiles" id="volts"></div></div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section data-panel="set" class="hide">
+    <div class="g g21">
+      <div class="card">
+        <div class="ch"><h2>Fan curve</h2><span class="r">drag the handles, then Apply</span></div>
+        <div class="curve-wrap"><canvas id="curve"></canvas></div>
+        <div class="frm mt"><div class="row">
+          <label>Cool °C<input id="cCool" type="number" step="1"></label>
+          <label>Hot °C<input id="cHot" type="number" step="1"></label>
+          <label>Idle duty<input id="cDc" type="number" step="1" min="0" max="1023"></label>
+          <span class="unsaved" id="unsaved">● unsaved</span>
+          <button class="btn p" id="curveApply">Apply</button>
+        </div></div>
+        <div class="note">Below <b id="nCool">--</b> fans idle at <b id="nDc">--</b>. Above <b id="nHot">--</b> fans run 100%. Linear in between.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Curve profiles</h2><span class="r">4 slots</span></div>
+        <div class="frm"><label>Name for save<input id="profName" type="text" placeholder="e.g. Quiet night" maxlength="20"></label></div>
+        <div id="profiles" class="mt"></div>
+      </div>
+    </div>
+
+    <div class="g g3 mt">
+      <div class="card">
+        <div class="ch"><h2>Safety</h2></div>
+        <div class="frm">
+          <div class="row"><label>Fail-safe: force 100% above °C<input id="fsT" type="number" step="1"></label><button class="btn p" id="fsSave">Set</button></div>
+          <div class="row"><label>Alert above °C<input id="alT" type="number" step="1"></label><button class="btn p" id="alSave">Set</button></div>
+          <label class="chk" style="text-transform:none;letter-spacing:0;flex-direction:row"><input type="checkbox" id="buzzer"> Buzzer on alerts (GPIO27)</label>
+          <label class="chk" style="text-transform:none;letter-spacing:0;flex-direction:row"><input type="checkbox" id="notif"> Browser notification on alerts</label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Quiet hours</h2><span class="r" id="qNow"></span></div>
+        <div class="frm">
+          <div class="row"><label>Start hour<input id="qStart" type="number" min="0" max="23"></label><label>End hour<input id="qEnd" type="number" min="0" max="23"></label></div>
+          <div class="row"><label>Duty cap (0-1023)<input id="qCap" type="number" min="0" max="1023"></label><label>UTC offset<input id="tz" type="number" min="-12" max="14"></label></div>
+          <div class="row"><label class="chk" style="text-transform:none;letter-spacing:0;flex-direction:row"><input type="checkbox" id="qOn"> Enabled</label><button class="btn p" id="qSave">Save</button></div>
+          <div class="note">Caps the AUTO duty during these hours. Fail-safe still overrides. Device time: <b id="devTime">--</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Notifications</h2><span class="r" id="pushSt">--</span></div>
+        <div class="frm">
+          <div class="row"><label>Pushbullet access token<input id="pushTok" type="password" placeholder="o.xxxxxxxx" autocomplete="off"></label><button class="btn p" id="pushSave">Save</button></div>
+          <div class="note">Sends a push when the hottest sensor exceeds the alert temperature (max once per 10 min). Leave blank to keep the current token; enter <b>clear</b> to remove it.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="g g3 mt">
+      <div class="card">
+        <div class="ch"><h2>WiFi</h2><span class="r" id="wifiSt">--</span></div>
+        <div class="frm">
+          <label>Network<input id="ssid" type="text" placeholder="SSID"></label>
+          <label>Password<input id="wpass" type="password" placeholder="Password"></label>
+          <div class="row"><button class="btn p" id="wifiSave">Save &amp; reconnect</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Static IP</h2><span class="r" id="staticSt">--</span></div>
+        <div class="frm">
+          <div class="row"><label>IP<input id="sIp" type="text" placeholder="192.168.1.50"></label><label>Gateway<input id="sGw" type="text" placeholder="192.168.1.1"></label></div>
+          <div class="row"><label>Mask<input id="sMask" type="text" placeholder="255.255.255.0"></label><button class="btn p" id="staticSave">Apply &amp; reboot</button><button class="btn" id="staticClear">Use DHCP</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Device</h2><span class="r" id="devHint"></span></div>
+        <div class="frm">
+          <label>Title shown in the dashboard<input id="devTitle" type="text" maxlength="40" placeholder="DL180 Fan Controller"></label>
+          <label>Hostname (mDNS, OTA, Bluetooth)<input id="devHost" type="text" maxlength="32" placeholder="esp32fan" pattern="[A-Za-z0-9-]+"></label>
+          <label class="chk" style="text-transform:none;letter-spacing:0;flex-direction:row"><input type="checkbox" id="hostCtl"> Allow server control from this dashboard (needs the host agent)</label>
+          <div class="row"><button class="btn p" id="devSave">Save</button></div>
+          <div class="note">Hostname: letters, digits and dashes. Changing it reboots the controller and it comes back at <b id="devHostPreview">--</b>.</div>
+          <label>Accent<div class="swatches"><span class="sw" data-ac="34,211,238" style="background:#22d3ee"></span><span class="sw" data-ac="167,139,250" style="background:#a78bfa"></span><span class="sw" data-ac="74,222,128" style="background:#4ade80"></span><span class="sw" data-ac="251,146,60" style="background:#fb923c"></span><span class="sw" data-ac="244,114,182" style="background:#f472b6"></span></div></label>
+          <div class="row"><button class="btn" id="pwChange">Change admin password</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SYSTEM ================= -->
+  <section data-panel="sys" class="hide">
+    <div class="g g2">
+      <div class="card">
+        <div class="ch"><h2>Device</h2></div>
+        <div class="kv">
+          <span>Firmware</span><b id="sVer">--</b>
+          <span>Hostname</span><b id="sHost">--</b>
+          <span>IP</span><b id="sIpv">--</b>
+          <span>MAC</span><b id="sMac">--</b>
+          <span>Network</span><b id="sSsid">--</b>
+          <span>Signal</span><b id="sRssi">--</b>
+          <span>Uptime</span><b id="sUp">--</b>
+          <span>Free heap</span><b id="sHeap">--</b>
+          <span>Bluetooth</span><b id="sBle">--</b>
+          <span>Last command</span><b id="sCmd">--</b>
+        </div>
+        <div class="row mt"><button class="btn" id="csv">Download CSV</button><button class="btn danger" id="reboot">Reboot</button><button class="btn" id="logout">Log out</button></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Firmware update</h2><span class="r">app image (esp32fan-vX.Y.Z.bin)</span></div>
+        <div class="row"><input type="file" id="fwFile" accept=".bin"><button class="btn p" id="fwBtn" disabled>Upload &amp; flash</button></div>
+        <div class="pbar hide" id="fwBarW"><i id="fwBar"></i></div>
+        <div class="fwst" id="fwSt"></div>
+        <div class="note">The controller keeps the fans at their current duty during the upload and reboots when done. Settings are kept.</div>
+      </div>
+    </div>
+    <div class="card mt" id="hostCard">
+      <div class="ch"><h2>Server</h2><span class="r" id="agentSt">--</span></div>
+      <div class="g g2">
+        <div>
+          <div class="kv">
+            <span>Host</span><b id="hName">--</b>
+            <span>Host uptime</span><b id="hUp">--</b>
+            <span>Memory used</span><b id="hMem">--</b>
+            <span>Root disk used</span><b id="hDisk">--</b>
+          </div>
+          <div class="note" id="hNote"></div>
+        </div>
+        <div>
+          <div class="presets" id="hostBtns">
+            <button class="btn" data-c="ping">Ping agent</button>
+            <button class="btn" data-c="bmc_reset">Reset BMC</button>
+            <button class="btn danger" data-c="reboot">Reboot server</button>
+            <button class="btn danger" data-c="shutdown">Shut down server</button>
+          </div>
+          <div id="hostSvcs"></div>
+          <div class="presets" id="hostScripts"></div>
+          <div class="fwst" id="hostRes"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card mt"><div class="ch"><h2>Console</h2><span class="r">device log</span></div><div class="log" id="log">loading…</div></div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+<div id="toasts"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var S=null,H=null,lastOk=0,tab='dash',settingsInit=false,curveInit=false,dragging=null,fanHist={},fanEls={},senEls={};
+var TOKEN=localStorage.getItem('fan_token')||'';
+var unit=localStorage.getItem('fanunit')||'C';
+var GL=245.04,CX0=20,CX1=100;
+var curve={cool:50,hot:70,dc:256},applied={cool:50,hot:70,dc:256};
+
+/* ---------- helpers ---------- */
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function lerp(a,b,f){return a+(b-a)*f;}
+function toU(c){return unit==='F'?c*9/5+32:c;}
+function uS(){return unit==='F'?'°F':'°C';}
+function pct(d){return Math.round(d/1023*100);}
+function fmtUp(s){if(s==null||s<0)return '--';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+'d '+h+'h':(h?h+'h '+m+'m':m+'m '+Math.floor(s%60)+'s');}
+function toast(msg,kind){var t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('toasts').appendChild(t);setTimeout(function(){t.style.opacity='0';t.style.transition='opacity .4s';setTimeout(function(){t.remove();},400);},3200);}
+function tempRGB(t){
+  var s=[[15,56,189,248],[30,74,222,128],[45,250,204,21],[60,251,146,60],[75,248,113,113]],i,f;
+  if(t<=s[0][0])return s[0].slice(1);if(t>=s[4][0])return s[4].slice(1);
+  for(i=0;i<4;i++)if(t>=s[i][0]&&t<=s[i+1][0]){f=(t-s[i][0])/(s[i+1][0]-s[i][0]);return [Math.round(lerp(s[i][1],s[i+1][1],f)),Math.round(lerp(s[i][2],s[i+1][2],f)),Math.round(lerp(s[i][3],s[i+1][3],f))];}
+  return [148,163,184];
+}
+function tc(t,a){var c=tempRGB(t);return a==null?'rgb('+c.join(',')+')':'rgba('+c.join(',')+','+a+')';}
+function tween(el,to,dec){var p=parseFloat(el.getAttribute('data-v'));if(isNaN(p))p=to;el.setAttribute('data-v',String(to));var t0=performance.now();(function st(n){var f=Math.min(1,(n-t0)/600),e=1-Math.pow(1-f,3);el.textContent=(p+(to-p)*e).toFixed(dec);if(f<1)requestAnimationFrame(st);})(t0);}
+function gauge(id,frac,color){var a=$(id);a.style.stroke=color;a.style.strokeDashoffset=(GL*(1-clamp(frac,0,1))).toFixed(1);}
+function spin(v,max){return clamp(2.4-(v/max)*2.2,0.2,2.4)+'s';}
+function dpr(){return window.devicePixelRatio||1;}
+function fit(cv,h){var W=cv.clientWidth||300,Hh=cv.clientHeight||h,d=dpr();if(cv.width!==Math.round(W*d)||cv.height!==Math.round(Hh*d)){cv.width=Math.round(W*d);cv.height=Math.round(Hh*d);}var ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,Hh);return {ctx:ctx,W:W,H:Hh};}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function acRGB(){return css('--ac-rgb')||'34,211,238';}
+
+/* ---------- api ---------- */
+function api(path,params){
+  var o={cache:'no-store',headers:{'X-Token':TOKEN}};
+  if(params){var b=[];for(var k in params)b.push(encodeURIComponent(k)+'='+encodeURIComponent(params[k]));o.method='POST';o.headers['Content-Type']='application/x-www-form-urlencoded';o.body=b.join('&');}
+  return fetch(path,o).then(function(r){if(r.status===401){showAuth('login');throw new Error('auth');}return r;});
+}
+function cmd(path,params,okMsg){return api(path,params).then(function(r){return r.json();}).then(function(j){if(j.ok){if(okMsg)toast(okMsg,'ok');}else toast(j.err||'Failed','bad');return j;}).catch(function(e){if(e.message!=='auth')toast('No response from controller','bad');});}
+
+/* ---------- auth ---------- */
+var authMode='login';
+function showAuth(m){authMode=m;$('authErr').textContent='';$('pw').value='';$('pw2').value='';
+  if(m==='setup'){$('authMsg').textContent='First run: choose an admin password';$('pw2').classList.remove('hide');$('authBtn').textContent='Set password';}
+  else{$('authMsg').textContent='Enter the admin password';$('pw2').classList.add('hide');$('authBtn').textContent='Sign in';}
+  $('auth').style.display='flex';setTimeout(function(){$('pw').focus();},50);}
+function doLogin(){var p=$('pw').value;if(!p){$('authErr').textContent='Enter a password';return;}
+  if(authMode==='setup'){if(p!==$('pw2').value){$('authErr').textContent='Passwords do not match';return;}if(p.length<4){$('authErr').textContent='Use at least 4 characters';return;}}
+  fetch('/login',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'pass='+encodeURIComponent(p)}).then(function(r){return r.json();}).then(function(j){
+    if(j.ok){TOKEN=j.token;localStorage.setItem('fan_token',TOKEN);$('auth').style.display='none';start();}
+    else $('authErr').textContent=j.err||'Wrong password';
+  }).catch(function(){$('authErr').textContent='Network error';});}
+$('authBtn').onclick=doLogin;
+$('pw').onkeydown=$('pw2').onkeydown=function(e){if(e.key==='Enter')doLogin();};
+
+/* ---------- tabs / theme / unit ---------- */
+function showTab(t){if(!document.querySelector('[data-panel="'+t+'"]'))t='dash';tab=t;if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);var b=$('tabs').children,i;for(i=0;i<b.length;i++)b[i].classList.toggle('on',b[i].dataset.tab===t);
+  var p=document.querySelectorAll('[data-panel]');for(i=0;i<p.length;i++)p[i].classList.toggle('hide',p[i].dataset.panel!==t);
+  if(t==='set'){drawCurve();fetchProfiles();}if(t==='sys')fetchLog();if(t==='dash')drawTrend();}
+$('tabs').onclick=function(e){var b=e.target.closest('button');if(b)showTab(b.dataset.tab);};
+var theme=localStorage.getItem('fantheme')||(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+var accent=localStorage.getItem('fanaccent')||'34,211,238';
+function applyTheme(){document.documentElement.setAttribute('data-theme',theme);document.documentElement.style.setProperty('--ac-rgb',accent);
+  document.querySelector('meta[name=theme-color]').content=theme==='light'?'#f2f4f8':'#0b0f17';
+  var sw=document.querySelectorAll('.sw');for(var i=0;i<sw.length;i++)sw[i].classList.toggle('on',sw[i].dataset.ac===accent);
+  if(S){drawTrend();drawCurve();}}
+$('themeBtn').onclick=function(){theme=theme==='dark'?'light':'dark';localStorage.setItem('fantheme',theme);applyTheme();};
+document.querySelectorAll('.sw').forEach(function(s){s.onclick=function(){accent=s.dataset.ac;localStorage.setItem('fanaccent',accent);applyTheme();};});
+applyTheme();
+function syncUnit(){$('unitBtn').textContent=uS();}
+$('unitBtn').onclick=function(){unit=unit==='C'?'F':'C';localStorage.setItem('fanunit',unit);syncUnit();if(S)render(S);};
+syncUnit();
+
+/* ---------- render ---------- */
+var curTitle='';
+function setTitle(t){if(t===curTitle)return;curTitle=t;document.title=t;var i=t.indexOf(' '),h=i>0?[t.slice(0,i),t.slice(i+1)]:[t,''];
+  ['title','authTitle'].forEach(function(id){var e=$(id);e.textContent='';e.appendChild(document.createTextNode(h[0]+(h[1]?' ':'')));if(h[1]){var sp=document.createElement('span');sp.textContent=h[1];e.appendChild(sp);}});}
+function setBanners(s){var h='';
+  if(s.ap)h+='<div class="banner info">Setup mode: WiFi not connected. Enter your network details under Settings → WiFi.</div>';
+  if(s.fan_fail)h+='<div class="banner bad">Fan failure detected: a fan reads ~0 RPM. All fans forced to 100%.</div>';
+  else if(s.failsafe)h+='<div class="banner bad">Fail-safe active: temperature above '+s.failsafe_t+'°C. All fans forced to 100%.</div>';
+  if(!s.temp_fresh&&!s.ap)h+='<div class="banner warn">No temperature from the server for 30 s. Running fallback duty '+pct(512)+'% until telemetry returns.</div>';
+  $('banners').innerHTML=h;}
+function render(s){
+  S=s;lastOk=Date.now();$('live').className='dot';
+  var fresh=s.temp_fresh,temp=fresh?s.temp:0,col=fresh?tc(temp):css('--dim');
+  if(fresh){tween($('tVal'),toU(temp),1);}else $('tVal').textContent='--';
+  $('tUnit').textContent=uS();gauge('tArc',fresh?temp/100:0,col);
+  $('tSub').textContent=fresh?('curve '+s.t_cool+'–'+s.t_hot+'°C'):'waiting for telemetry';
+  $('hotName').textContent=s.hot||'--';$('hotName').style.color=fresh?col:'';
+  var b='';if(s.failsafe)b+='<span class="badge bad">FAIL-SAFE</span>';if(s.fan_fail)b+='<span class="badge bad">FAN FAIL</span>';if(s.quiet_now)b+='<span class="badge quiet">QUIET HOURS</span>';if(fresh&&s.temp>=s.alert_t)b+='<span class="badge bad">ALERT</span>';
+  $('tBadges').innerHTML=b;
+  var p=pct(s.duty);tween($('dVal'),p,0);gauge('dArc',s.duty/1023,'rgb('+acRGB()+')');$('dSub').textContent=s.duty+' / 1023';
+  var mb=$('modeBadge');mb.textContent=s.mode.toUpperCase();mb.className='badge '+s.mode;
+  $('fanIcon').style.animationDuration=spin(s.duty,1023);$('fanIcon').style.animationPlayState=s.duty>0?'running':'paused';
+  $('power').textContent=s.power>=0?s.power.toFixed(0)+' W':'--';
+  $('load').textContent=s.load>=0?s.load.toFixed(2):'--';
+  var fs=s.fans||[],mn=1e9,mx=0;fs.forEach(function(f){mn=Math.min(mn,f.v);mx=Math.max(mx,f.v);});
+  $('fanSummary').textContent=fs.length?(fs.length+' × '+Math.round(mn)+'–'+Math.round(mx)+' rpm'):'--';
+  $('target').textContent=(s.mode==='manual'?'manual ':'')+pct(s.target)+'%';
+  var rs=s.rssi?s.rssi+' dBm':'--';$('rssi').textContent=rs;$('sRssi').textContent=rs;
+  $('uptime').textContent=fmtUp(s.uptime);$('sUp').textContent=fmtUp(s.uptime);
+  var hp=(s.heap/1024).toFixed(0)+' KB';$('heap').textContent=hp;$('sHeap').textContent=hp;
+  var lc=s.last_cmd?(s.last_cmd+' · '+(s.last_cmd_val<0?'auto':pct(s.last_cmd_val)+'%')+' · '+fmtUp(s.last_cmd_age)+' ago'):'--';$('lastCmd').textContent=lc;$('sCmd').textContent=lc;
+  setTitle(s.title||'Fan Controller');var hn=(s.hostname||'esp32fan')+'.local';$('sHost').textContent=hn;
+  $('ver').textContent='v'+s.ver;$('sVer').textContent='v'+s.ver;$('sIpv').textContent=s.ip||'--';$('sMac').textContent=s.mac||'--';$('sSsid').textContent=s.ssid||'--';
+  $('sBle').textContent=s.ble<0?'disabled':(s.ble?s.ble+' connected':'advertising');
+  $('host').textContent=s.ip||hn;
+  $('wifiSt').textContent=s.ap?'not connected':(s.ssid+' · '+rs);
+  $('staticSt').textContent=s.static_on?('static '+s.static_ip):'DHCP';
+  $('pushSt').textContent=s.push_set?'token set':'not configured';
+  $('qNow').textContent=s.quiet_on?(s.quiet_now?'active now':'enabled'):'off';$('devTime').textContent=s.time||'not synced';
+  // control panel
+  var seg=$('modeSeg').children;seg[0].classList.toggle('on',s.mode==='auto');seg[1].classList.toggle('on',s.mode==='manual');
+  if(document.activeElement!==$('master')){$('master').value=s.mode==='manual'?Math.max.apply(null,s.manual_duties):s.duty;$('masterV').textContent=pct($('master').value)+'%';}
+  var sl=document.querySelectorAll('.fsl');for(var i=0;i<sl.length;i++)if(document.activeElement!==sl[i]){sl[i].value=s.mode==='manual'?s.manual_duties[i]:s.duties[i];$('fsv'+i).textContent=pct(sl[i].value)+'%';}
+  $('ctlHint').textContent=s.mode==='auto'?'curve drives the fans':'fixed duty';
+  $('ctlNote').innerHTML=s.mode==='auto'?('Auto target <b>'+pct(s.target)+'%</b> from the curve. Moving a slider or preset switches to MANUAL.'):('Manual duty is remembered across reboots. Switch to AUTO to follow the curve again. A fan that stops (~0 RPM for 15 s) triggers fan-fail protection and forces 100%.');
+  if(!settingsInit){settingsInit=true;$('hostCtl').checked=!!(s.host&&s.host.ctl);$('devTitle').value=s.title||'';$('devHost').value=s.hostname||'';$('devHostPreview').textContent='http://'+(s.hostname||'esp32fan')+'.local/';$('fsT').value=s.failsafe_t;$('alT').value=s.alert_t;$('buzzer').checked=!!s.buzzer;$('qStart').value=s.quiet_start;$('qEnd').value=s.quiet_end;$('qCap').value=s.quiet_cap;$('tz').value=s.tz;$('qOn').checked=!!s.quiet_on;$('ssid').value=s.ssid||'';$('sIp').value=s.static_ip||'';$('sGw').value=s.static_gw||'';$('sMask').value=s.static_mask||'';}
+  if(!curveInit){curveInit=true;curve={cool:s.t_cool,hot:s.t_hot,dc:s.duty_cool};applied={cool:s.t_cool,hot:s.t_hot,dc:s.duty_cool};syncCurveInputs();}
+  $('nCool').textContent=s.t_cool+'°C';$('nHot').textContent=s.t_hot+'°C';$('nDc').textContent=pct(s.duty_cool)+'%';
+  renderHost(s.host);setBanners(s);renderFans(fs);renderSensors(s.temps||[]);renderVolts(s.volts||[]);
+  if(tab==='dash')drawTrend();if(tab==='set')drawCurve();
+  checkNotify(s);
+  $('foot').textContent='esp32fan v'+s.ver+' · curve '+s.t_cool+'°C → '+pct(s.duty_cool)+'% · '+s.t_hot+'°C → 100%';
+}
+function renderFans(fans){var c=$('fans'),seen={},i;if(!fans.length){if(!c.querySelector('.empty')){c.innerHTML='<div class="empty">No fan data yet</div>';fanEls={};}return;}
+  var e=c.querySelector('.empty');if(e)e.remove();
+  for(i=0;i<fans.length;i++){var f=fans[i];seen[f.n]=true;
+    if(!fanEls[f.n]){var d=document.createElement('div');d.className='tile ftile';d.innerHTML='<div class="top"><div class="fan"></div><div><span class="n"></span><span class="v"></span></div></div><div class="bar"><i></i></div><canvas></canvas>';
+      d.querySelector('.n').textContent=f.n;fanEls[f.n]={root:d,ic:d.querySelector('.fan'),v:d.querySelector('.v'),bar:d.querySelector('.bar i'),cv:d.querySelector('canvas')};c.appendChild(d);}
+    var el=fanEls[f.n],rpm=Math.round(f.v),h=fanHist[f.n]||(fanHist[f.n]=[]);h.push(rpm);if(h.length>60)h.shift();
+    el.v.innerHTML=rpm.toLocaleString()+'<small>RPM</small>';el.bar.style.width=Math.min(100,Math.round(rpm/13000*100))+'%';
+    el.ic.style.animationDuration=spin(rpm,13000);el.ic.style.animationPlayState=rpm>0?'running':'paused';el.ic.style.opacity=rpm>0?'1':'.3';
+    spark(el.cv,h);}
+  for(var k in fanEls)if(!seen[k]){fanEls[k].root.remove();delete fanEls[k];}}
+function renderSensors(t){var c=$('sensors'),seen={},i;if(!t.length){if(!c.querySelector('.empty')){c.innerHTML='<div class="empty">No sensor data yet</div>';senEls={};}return;}
+  var e=c.querySelector('.empty');if(e)e.remove();
+  for(i=0;i<t.length;i++){var s=t[i];seen[s.n]=true;
+    if(!senEls[s.n]){var d=document.createElement('div');d.className='tile';d.innerHTML='<span class="n"></span><span class="v"></span>';d.querySelector('.n').textContent=s.n;senEls[s.n]={root:d,v:d.querySelector('.v')};c.appendChild(d);}
+    var el=senEls[s.n];el.v.textContent=toU(s.v).toFixed(1)+uS();el.v.style.color=tc(s.v);el.root.className='tile'+(s.v>=S.alert_t?' hot':'');el.root.style.background=tc(s.v,.09);el.root.style.borderColor=tc(s.v,.35);}
+  for(var k in senEls)if(!seen[k]){senEls[k].root.remove();delete senEls[k];}}
+function renderVolts(v){$('voltCard').classList.toggle('hide',!v.length);var c=$('volts');c.textContent='';v.forEach(function(x){var d=document.createElement('div');d.className='tile';var n=document.createElement('span');n.className='n';n.textContent=x.n;var b=document.createElement('span');b.className='v';b.style.color='var(--info)';b.textContent=x.v.toFixed(2)+' V';d.appendChild(n);d.appendChild(b);c.appendChild(d);});}
+function spark(cv,a){if(a.length<2)return;var o=fit(cv,26),mn=Math.min.apply(null,a),mx=Math.max.apply(null,a);if(mx-mn<2)mx=mn+2;var ctx=o.ctx;ctx.beginPath();for(var i=0;i<a.length;i++){var x=i/(a.length-1)*o.W,y=o.H-2-((a[i]-mn)/(mx-mn))*(o.H-4);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.strokeStyle='rgba('+acRGB()+',.85)';ctx.lineWidth=1.5;ctx.lineJoin='round';ctx.stroke();}
+
+/* ---------- trend chart ---------- */
+function drawTrend(){var cv=$('trend');if(!H||!H.t||H.t.length<2)return;var o=fit(cv,210),ctx=o.ctx,W=o.W,Hh=o.H,pl=34,pr=34,pt=8,pb=18,iw=W-pl-pr,ih=Hh-pt-pb,n=H.t.length,i;
+  var T=H.t.map(function(x){return x==null?null:toU(x/10);}),D=H.d.map(function(x){return x==null?null:pct(x);});
+  var tv=T.filter(function(x){return x!=null;}),tmn=tv.length?Math.min.apply(null,tv):0,tmx=tv.length?Math.max.apply(null,tv):1;if(tmx-tmn<4){tmx+=2;tmn-=2;}tmn=Math.floor(tmn-1);tmx=Math.ceil(tmx+1);
+  var dim=css('--dim'),line=css('--line');ctx.font='10px '+css('--mono');ctx.lineWidth=1;
+  for(i=0;i<=4;i++){var y=pt+ih*i/4;ctx.strokeStyle=line;ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();ctx.fillStyle=dim;ctx.textAlign='right';ctx.fillText((tmx-(tmx-tmn)*i/4).toFixed(0)+'°',pl-5,y+3);ctx.textAlign='left';ctx.fillText((100-25*i)+'%',W-pr+5,y+3);}
+  var span=(n-1)*(H.iv||5);$('trendSpan').textContent='last '+(span>=120?Math.round(span/60)+' min':span+' s');
+  ctx.fillStyle=dim;ctx.textAlign='left';ctx.fillText('-'+Math.round(span/60)+'m',pl,Hh-5);ctx.textAlign='right';ctx.fillText('now',W-pr,Hh-5);
+  series(ctx,D,0,100,pl,pt,iw,ih,acRGB(),true);series(ctx,T,tmn,tmx,pl,pt,iw,ih,'251,146,60',false);}
+function series(ctx,a,mn,mx,pl,pt,iw,ih,rgb,fill){var n=a.length,i,x,y,st=true;
+  if(fill){var g=ctx.createLinearGradient(0,pt,0,pt+ih);g.addColorStop(0,'rgba('+rgb+',.28)');g.addColorStop(1,'rgba('+rgb+',0)');ctx.beginPath();for(i=0;i<n;i++){if(a[i]==null)continue;x=pl+i/(n-1)*iw;y=pt+ih-((a[i]-mn)/(mx-mn))*ih;st?ctx.moveTo(x,pt+ih):0;st?ctx.lineTo(x,y):ctx.lineTo(x,y);st=false;}ctx.lineTo(x,pt+ih);ctx.closePath();ctx.fillStyle=g;ctx.fill();}
+  ctx.beginPath();st=true;for(i=0;i<n;i++){if(a[i]==null){st=true;continue;}x=pl+i/(n-1)*iw;y=pt+ih-((a[i]-mn)/(mx-mn))*ih;st?ctx.moveTo(x,y):ctx.lineTo(x,y);st=false;}
+  ctx.strokeStyle='rgb('+rgb+')';ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();}
+
+/* ---------- curve editor ---------- */
+function cl(){var c=$('curve');return {W:c.clientWidth||560,H:c.clientHeight||230,pl:42,pr:14,pt:14,pb:26};}
+function d2p(t,d,L){return [L.pl+(t-CX0)/(CX1-CX0)*(L.W-L.pl-L.pr),L.pt+(1-d/1023)*(L.H-L.pt-L.pb)];}
+function p2d(x,y,L){return [CX0+(x-L.pl)/(L.W-L.pl-L.pr)*(CX1-CX0),(1-(y-L.pt)/(L.H-L.pt-L.pb))*1023];}
+function drawCurve(){var L=cl();if(L.W<10)return;var o=fit($('curve'),230),ctx=o.ctx,W=L.W,Hh=L.H,t,d,p;
+  ctx.strokeStyle=css('--line');ctx.fillStyle=css('--dim');ctx.font='10px '+css('--mono');ctx.lineWidth=1;
+  for(t=20;t<=100;t+=20){p=d2p(t,0,L);ctx.beginPath();ctx.moveTo(p[0],L.pt);ctx.lineTo(p[0],Hh-L.pb);ctx.stroke();ctx.textAlign='center';ctx.fillText(t+'°C',p[0],Hh-8);}
+  for(d=0;d<=1023;d+=256){p=d2p(20,d,L);ctx.beginPath();ctx.moveTo(L.pl,p[1]);ctx.lineTo(W-L.pr,p[1]);ctx.stroke();ctx.textAlign='right';ctx.fillText(pct(d)+'%',L.pl-6,p[1]+3);}
+  var a=d2p(CX0,curve.dc,L),cp=d2p(curve.cool,curve.dc,L),hp=d2p(curve.hot,1023,L),ep=d2p(CX1,1023,L),ac='rgb('+acRGB()+')';
+  var g=ctx.createLinearGradient(0,L.pt,0,Hh-L.pb);g.addColorStop(0,'rgba('+acRGB()+',.25)');g.addColorStop(1,'rgba('+acRGB()+',0)');
+  ctx.beginPath();ctx.moveTo(a[0],Hh-L.pb);ctx.lineTo(a[0],a[1]);ctx.lineTo(cp[0],cp[1]);ctx.lineTo(hp[0],hp[1]);ctx.lineTo(ep[0],ep[1]);ctx.lineTo(ep[0],Hh-L.pb);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(cp[0],cp[1]);ctx.lineTo(hp[0],hp[1]);ctx.lineTo(ep[0],ep[1]);ctx.strokeStyle=ac;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.stroke();
+  hnd(ctx,cp[0],cp[1],dragging==='cool','#fbbf24');hnd(ctx,hp[0],hp[1],dragging==='hot','#f87171');
+  if(S&&S.temp_fresh&&S.temp>=CX0&&S.temp<=CX1){var op=d2p(S.temp,S.duty,L);ctx.beginPath();ctx.arc(op[0],op[1],8,0,Math.PI*2);ctx.strokeStyle=css('--dim');ctx.lineWidth=1.5;ctx.stroke();ctx.beginPath();ctx.arc(op[0],op[1],4,0,Math.PI*2);ctx.fillStyle=css('--txt');ctx.fill();ctx.fillStyle=css('--dim');ctx.textAlign='left';ctx.fillText('now',op[0]+11,op[1]+3);}}
+function hnd(ctx,x,y,act,c){ctx.beginPath();ctx.arc(x,y,act?9:7,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=css('--card');ctx.stroke();if(act){ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.stroke();}}
+function hit(x,y,L){var cp=d2p(curve.cool,curve.dc,L),hp=d2p(curve.hot,1023,L),dc=Math.hypot(x-cp[0],y-cp[1]),dh=Math.hypot(x-hp[0],y-hp[1]);if(dc<dh&&dc<20)return 'cool';if(dh<=dc&&dh<20)return 'hot';return null;}
+function syncCurveInputs(){$('cCool').value=curve.cool;$('cHot').value=curve.hot;$('cDc').value=curve.dc;var u=curve.cool!==applied.cool||curve.hot!==applied.hot||curve.dc!==applied.dc;$('unsaved').className='unsaved'+(u?' show':'');}
+function fromInputs(){curve.cool=clamp(Math.round(parseFloat($('cCool').value)||0),CX0,curve.hot-2);curve.hot=clamp(Math.round(parseFloat($('cHot').value)||0),curve.cool+2,CX1);curve.dc=clamp(parseInt($('cDc').value,10)||0,0,1023);syncCurveInputs();drawCurve();}
+var cc=$('curve');
+cc.onpointerdown=function(e){var r=cc.getBoundingClientRect();dragging=hit(e.clientX-r.left,e.clientY-r.top,cl());if(dragging)cc.setPointerCapture(e.pointerId);};
+cc.onpointermove=function(e){if(!dragging)return;var r=cc.getBoundingClientRect(),td=p2d(e.clientX-r.left,e.clientY-r.top,cl());
+  if(dragging==='cool'){curve.cool=clamp(Math.round(td[0]),CX0,curve.hot-2);curve.dc=clamp(Math.round(td[1]),0,1023);}else curve.hot=clamp(Math.round(td[0]),curve.cool+2,CX1);syncCurveInputs();drawCurve();};
+cc.onpointerup=cc.onpointercancel=function(){dragging=null;drawCurve();};
+$('cCool').onchange=$('cHot').onchange=$('cDc').onchange=fromInputs;
+$('curveApply').onclick=function(){fromInputs();cmd('/curve',{cool:curve.cool,hot:curve.hot,dc:curve.dc},'Curve applied').then(function(j){if(j&&j.ok){applied={cool:curve.cool,hot:curve.hot,dc:curve.dc};syncCurveInputs();refresh();}});};
+
+/* ---------- profiles ---------- */
+function renderProfiles(list){var c=$('profiles');c.textContent='';(list||[]).forEach(function(p){var d=document.createElement('div');d.className='prof';var has=p.c||p.h||p.d;
+  d.innerHTML='<span class="pn"></span><span class="pd"></span><button class="btn sm" data-load="'+p.i+'"'+(has?'':' disabled')+'>Load</button><button class="btn sm" data-save="'+p.i+'">Save</button>';
+  d.querySelector('.pn').textContent=p.n||('Slot '+(p.i+1));d.querySelector('.pd').textContent=has?(p.c+'° → '+pct(p.d)+'% · '+p.h+'° → 100%'):'empty';c.appendChild(d);});}
+function fetchProfiles(){api('/profile').then(function(r){return r.json();}).then(renderProfiles).catch(function(){});}
+$('profiles').onclick=function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.load!==undefined)cmd('/profile',{load:b.dataset.load},'Profile loaded').then(function(){curveInit=false;refresh();fetchProfiles();});
+  else cmd('/profile',{save:b.dataset.save,name:$('profName').value.trim()||('Profile '+(+b.dataset.save+1))},'Profile saved').then(fetchProfiles);};
+
+/* ---------- control ---------- */
+function setDuty(d,f){var p={d:d};if(f!=null)p.f=f;return cmd('/duty',p,(f!=null?'FAN'+(f+1):'Fans')+' set to '+pct(d)+'%').then(refresh);}
+$('modeSeg').onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.m==='auto')cmd('/auto',{},'AUTO mode').then(refresh);else setDuty($('master').value);};
+document.querySelectorAll('.presets .btn').forEach(function(b){b.onclick=function(){$('master').value=b.dataset.d;$('masterV').textContent=pct(b.dataset.d)+'%';setDuty(b.dataset.d);};});
+$('master').oninput=function(){$('masterV').textContent=pct(this.value)+'%';if($('perFan').checked){var sl=document.querySelectorAll('.fsl');for(var i=0;i<sl.length;i++){sl[i].value=this.value;$('fsv'+i).textContent=pct(this.value)+'%';}}};
+$('master').onchange=function(){setDuty(this.value);};
+(function(){var h='';for(var i=0;i<4;i++)h+='<div class="srow"><label>FAN'+(i+1)+'</label><input type="range" min="0" max="1023" step="1" value="512" class="fsl" data-f="'+i+'"><span class="v" id="fsv'+i+'">50%</span></div>';$('fanSliders').innerHTML=h;
+  document.querySelectorAll('.fsl').forEach(function(s){s.oninput=function(){$('fsv'+s.dataset.f).textContent=pct(s.value)+'%';};s.onchange=function(){setDuty(s.value,+s.dataset.f);};});})();
+$('perFan').onchange=function(){$('fanSliders').classList.toggle('hide',!this.checked);};
+
+/* ---------- settings ---------- */
+$('fsSave').onclick=function(){cmd('/failsafe',{t:$('fsT').value},'Fail-safe saved').then(refresh);};
+$('alSave').onclick=function(){cmd('/alert',{t:$('alT').value},'Alert threshold saved').then(refresh);};
+$('buzzer').onchange=function(){cmd('/alert',{buzzer:this.checked?1:0},'Buzzer '+(this.checked?'enabled':'disabled'));};
+$('notif').checked=localStorage.getItem('fannotif')==='1';
+$('notif').onchange=function(){localStorage.setItem('fannotif',this.checked?'1':'0');if(this.checked&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission();};
+var lastNotif=0;function checkNotify(s){if(!s.temp_fresh||s.temp<s.alert_t||localStorage.getItem('fannotif')!=='1')return;if(Date.now()-lastNotif<60000)return;lastNotif=Date.now();if('Notification' in window&&Notification.permission==='granted'){try{new Notification('DL180 fan alert',{body:'Temp '+s.temp.toFixed(1)+'°C exceeded '+s.alert_t+'°C'});}catch(e){}}}
+$('qSave').onclick=function(){cmd('/quiet',{on:$('qOn').checked?1:0,start:$('qStart').value,end:$('qEnd').value,cap:$('qCap').value,tz:$('tz').value},'Quiet hours saved').then(refresh);};
+$('pushSave').onclick=function(){var t=$('pushTok').value.trim();if(!t){toast('Enter a token, or "clear"','warn');return;}cmd('/push',{token:t==='clear'?'':t},t==='clear'?'Token removed':'Token saved').then(function(){$('pushTok').value='';refresh();});};
+$('wifiSave').onclick=function(){var s=$('ssid').value.trim(),p=$('wpass').value;if(!s){toast('Enter an SSID','warn');return;}if(!confirm('Connect to "'+s+'"? The controller will drop off the current network.'))return;cmd('/wifi',{ssid:s,pass:p},'Reconnecting…');};
+$('staticSave').onclick=function(){var ip=$('sIp').value.trim(),gw=$('sGw').value.trim(),m=$('sMask').value.trim();if(!ip||!gw||!m){toast('Fill IP, gateway and mask','warn');return;}if(!confirm('Set static IP '+ip+' and reboot?'))return;cmd('/static',{ip:ip,gw:gw,mask:m},'Rebooting with static IP…');};
+$('staticClear').onclick=function(){if(!confirm('Switch to DHCP and reboot?'))return;cmd('/static',{ip:'',gw:'',mask:''},'Rebooting with DHCP…');};
+$('devHost').oninput=function(){$('devHostPreview').textContent='http://'+(this.value.trim().toLowerCase()||'esp32fan')+'.local/';};
+$('devSave').onclick=function(){var t=$('devTitle').value.trim(),h=$('devHost').value.trim().toLowerCase();
+  if(!t){toast('Enter a title','warn');return;}
+  if(!/^[a-z0-9-]{1,32}$/.test(h)||/^-|-$/.test(h)){toast('Hostname: 1-32 letters, digits or dashes','warn');return;}
+  var reboot=S&&h!==S.hostname;
+  if(reboot&&!confirm('Change hostname to "'+h+'" and reboot? The dashboard will then be at http://'+h+'.local/'))return;
+  cmd('/device',{title:t,hostname:h,hostctl:$('hostCtl').checked?1:0},reboot?'Saved, rebooting as '+h+'…':'Device name saved').then(function(j){if(j&&j.ok){setTitle(t);if(reboot)setTimeout(function(){location.href='http://'+h+'.local/';},15000);}});};
+$('pwChange').onclick=function(){var p=prompt('New admin password (min 4 characters):');if(!p)return;if(p.length<4){toast('Too short','warn');return;}cmd('/password',{pass:p},'Password changed').then(function(j){if(j&&j.ok&&j.token){TOKEN=j.token;localStorage.setItem('fan_token',TOKEN);}});};
+
+/* ---------- server control ---------- */
+var hostSig='';
+function renderHost(h){if(!h){$('hostCard').classList.add('hide');return;}$('hostCard').classList.remove('hide');
+  $('agentSt').textContent=h.agent?'agent online':'agent offline';$('agentSt').style.color=h.agent?'var(--ok)':'var(--bad)';
+  $('hName').textContent=h.name||'--';$('hUp').textContent=h.agent?fmtUp(h.up):'--';$('hMem').textContent=h.agent&&h.mem>=0?h.mem+'%':'--';$('hDisk').textContent=h.agent&&h.disk>=0?h.disk+'%':'--';
+  var can=h.agent&&h.ctl;
+  $('hNote').textContent=!h.agent?'Install host/esp32_agent.py on the server (replaces send_temp.sh) to see host stats and run commands.':(!h.ctl?'Server control is off. Enable it under Settings → Device.':'Commands run on the server through the USB link; the agent only runs what its config allows.');
+  var sig=JSON.stringify([h.svcs,h.scripts,can]);
+  if(sig!==hostSig){hostSig=sig;var c=$('hostSvcs');c.textContent='';(h.svcs||[]).forEach(function(v){var d=document.createElement('div');d.className='prof';
+      d.innerHTML='<span class="pn"></span><span class="pd"></span><button class="btn sm" data-c="service" data-a="start">Start</button><button class="btn sm" data-c="service" data-a="stop">Stop</button><button class="btn sm" data-c="service" data-a="restart">Restart</button>';
+      d.querySelector('.pn').textContent=v.n;d.querySelector('.pd').textContent=v.s;d.querySelector('.pd').style.color=v.s==='active'?'var(--ok)':(v.s==='failed'?'var(--bad)':'');
+      d.querySelectorAll('button').forEach(function(b){b.dataset.n=v.n;b.disabled=!can;});c.appendChild(d);});
+    var sc=$('hostScripts');sc.textContent='';(h.scripts||[]).forEach(function(n){var b=document.createElement('button');b.className='btn';b.dataset.c='script';b.dataset.n=n;b.textContent='▶ '+n;b.disabled=!can;sc.appendChild(b);});
+    $('hostBtns').querySelectorAll('button').forEach(function(b){b.disabled=!can;});}
+  var r=$('hostRes');if(h.cmd&&h.cmd.st==='pending'){r.textContent='Running…';r.style.color='';}else if(h.cmd&&h.cmd.st==='done'){r.textContent=(h.cmd.ok?'OK: ':'Failed: ')+h.cmd.msg;r.style.color=h.cmd.ok?'var(--ok)':'var(--bad)';}else{r.textContent='';}}
+function hostCmd(c,n,a){var p={c:c};if(n)p.n=n;if(a)p.a=a;var label=c==='service'?(a+' '+n):(c==='script'?('run '+n):c.replace('_',' '));
+  if(/^(shutdown|reboot|bmc_reset)$/.test(c)||a==='stop'||a==='restart'){if(!confirm('Really '+label+' on '+(S&&S.host?S.host.name:'the server')+'?'))return;}
+  cmd('/cmd',p,'Sent: '+label).then(function(){setTimeout(refresh,800);});}
+$('hostCard').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.disabled||!b.dataset.c)return;hostCmd(b.dataset.c,b.dataset.n,b.dataset.a);});
+/* ---------- system ---------- */
+function fetchLog(){api('/log').then(function(r){return r.json();}).then(function(d){var l=$('log'),atEnd=l.scrollTop+l.clientHeight>=l.scrollHeight-8;l.textContent=(d.log||[]).join('\n');if(atEnd)l.scrollTop=l.scrollHeight;}).catch(function(){});}
+$('csv').onclick=function(){if(!H||!H.t)return;var rows=['seconds_ago,temp_c,duty,duty_pct'],n=H.t.length;for(var i=0;i<n;i++)rows.push(((n-1-i)*(H.iv||5))+','+(H.t[i]==null?'':(H.t[i]/10).toFixed(1))+','+(H.d[i]==null?'':H.d[i])+','+(H.d[i]==null?'':pct(H.d[i])));var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));a.download='dl180-fans.csv';document.body.appendChild(a);a.click();a.remove();};
+$('reboot').onclick=function(){if(confirm('Reboot the controller? Fans go to 100% during boot.'))cmd('/reboot',{},'Rebooting…');};
+$('logout').onclick=function(){api('/logout',{}).catch(function(){});TOKEN='';localStorage.removeItem('fan_token');location.reload();};
+var fwFile=$('fwFile'),fwBtn=$('fwBtn');
+fwFile.onchange=function(){fwBtn.disabled=!fwFile.files.length;};
+fwBtn.onclick=function(){var f=fwFile.files[0];if(!f)return;if(!/\.bin$/i.test(f.name)){$('fwSt').textContent='Select a .bin file';return;}
+  if(/merged|bootloader|partitions/i.test(f.name)&&!confirm(f.name+' looks like a full flash image, not an app image. Upload anyway?'))return;
+  if(!confirm('Flash '+f.name+' ('+Math.round(f.size/1024)+' KB) and reboot?'))return;
+  fwBtn.disabled=true;$('fwBarW').classList.remove('hide');$('fwSt').textContent='Uploading…';
+  var x=new XMLHttpRequest();x.open('POST','/update');x.setRequestHeader('X-Token',TOKEN);
+  x.upload.onprogress=function(e){if(e.lengthComputable){var p=Math.round(e.loaded/e.total*100);$('fwBar').style.width=p+'%';$('fwSt').textContent='Uploading… '+p+'%';}};
+  x.onload=function(){if(x.status===200){$('fwBar').style.width='100%';$('fwSt').textContent='Flashed. Rebooting… this page reloads in 15 s.';setTimeout(function(){location.reload();},15000);}else{$('fwSt').textContent='Error: '+x.responseText;fwBtn.disabled=false;}};
+  x.onerror=function(){$('fwSt').textContent='Upload failed (network)';fwBtn.disabled=false;};
+  var fd=new FormData();fd.append('firmware',f,f.name);x.send(fd);};
+
+/* ---------- polling ---------- */
+function refresh(){if(document.hidden)return;api('/status').then(function(r){return r.json();}).then(render).catch(function(){});}
+function refreshHist(){if(document.hidden||tab!=='dash')return;api('/hist').then(function(r){return r.json();}).then(function(h){H=h;drawTrend();}).catch(function(){});}
+function tick(){var d=new Date(),p=function(n){return (n<10?'0':'')+n;};$('clock').textContent=p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());if(Date.now()-lastOk>7000)$('live').className='dot off';}
+var started=false;
+function start(){if(started)return;started=true;refresh();refreshHist();fetchProfiles();setInterval(refresh,2000);setInterval(refreshHist,10000);setInterval(function(){if(tab==='sys'&&!document.hidden)fetchLog();},5000);}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){refresh();refreshHist();}});
+window.addEventListener('resize',function(){drawTrend();drawCurve();});
+setInterval(tick,1000);tick();
+if(location.hash.length>1)showTab(location.hash.slice(1));window.addEventListener('hashchange',function(){showTab(location.hash.slice(1)||'dash');});
+fetch('/auth',{cache:'no-store'}).then(function(r){return r.json();}).then(function(a){
+  if(!a.set)showAuth('setup');else if(!TOKEN)showAuth('login');
+  else api('/status').then(function(){$('auth').style.display='none';start();}).catch(function(){});
+}).catch(function(){showAuth('login');});
+})();
+</script>
+</body>
+</html>

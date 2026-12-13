@@ -1,0 +1,13 @@
+[Unit]
+Description=ESP32 fan controller agent (telemetry + dashboard commands)
+After=network.target
+Conflicts=send_temp.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/esp32_agent.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
